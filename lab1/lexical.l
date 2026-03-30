@@ -1,8 +1,28 @@
 %{
 #include <stdio.h>
-int comment_depth = 0;
+#include <string.h>
+#include "tree.h"
+#include "syntax.tab.h" 
+extern int error_count;
+extern int last_lexical_error_line;
+extern void report_error_a(int line);
+extern void report_error_b(int line);
+int yycolumn = 1;
+int comment_start_line = -1;
+
+#define LOG_ERROR_A(line) \
+        do { \
+                report_error_a((line)); \
+        } while (0)
+
+#define YY_USER_ACTION \
+        yylloc.first_line = yylloc.last_line = yylineno; \
+        yylloc.first_column = yycolumn; \
+        yylloc.last_column = yycolumn + yyleng - 1; \
+        yycolumn += yyleng;
 %}
 
+%option yylineno
 %x COMMENT
 
 digit [0-9]
@@ -16,85 +36,101 @@ hex_err 0[xX][0-9a-fA-F]*[g-zG-Z]+[0-9a-zA-Z]*|0[xX][0-9a-fA-F]*[g-zG-Z]
 float [0-9]+\.[0-9]+
 float_err [0-9]+\.[0-9]*[a-df-zA-DF-Z_][0-9a-zA-Z_]*|[0-9]+\.
 
-scientific [0-9]*\.[0-9]+[eE][+-]?[0-9]+|[0-9]+\.[eE][+-]?[0-9]+|[0-9]+[eE][+-]?[0-9]+
-scientific_err [0-9]+[eE][+-]?[a-zA-Z]|[0-9]+[eE][+-]?|[0-9]*\.[0-9]*[eE][+-]?[a-zA-Z]|[0-9]*\.[0-9]*[eE][+-]?
+scientific [0-9]*\.[0-9]+[eE][+-]?[0-9]+|[0-9]+\.[eE][+-]?[0-9]+
+scientific_err ([0-9]+\.[0-9]*|\.[0-9]+|[0-9]+)[eE][+-]?[a-zA-Z_][0-9a-zA-Z_]*|([0-9]+\.[0-9]*|\.[0-9]+|[0-9]+)[eE][+-]?
+
+id [a-zA-Z_][a-zA-Z0-9_]*
+id_err [0-9][a-zA-Z0-9_]*
 
 %%
-{scientific} { printf("SCIENTIFIC\n"); } 
-{scientific_err} { printf("SCIENTIFIC_ERR\n"); } 
+{scientific} { yylval = create_lexical("FLOAT", yytext); return FLOAT; } 
 
-{float} { printf("FLOAT\n"); } 
-{float_err} { printf("FLOAT_ERR\n"); } 
+{float} { yylval = create_lexical("FLOAT", yytext); return FLOAT; }
 
-{oct} { printf("OCT\n"); } 
-{dec} { printf("DEC\n"); } 
-{hex} { printf("HEX\n"); } 
-{oct_err} { printf("OCT_ERR\n"); } 
-{hex_err} { printf("HEX_ERR\n"); } 
+{oct} { LOG_ERROR_A(yylineno); }
+{dec} { yylval = create_lexical("INT", yytext); return INT; } 
+{hex} { LOG_ERROR_A(yylineno); }
 
-"if" { printf("IF\n"); }
-"else" { printf("ELSE\n"); }
-"while" { printf("WHILE\n"); }
-"struct" { printf("STRUCT\n"); }
-"return" { printf("RETURN\n"); }
+[0-9][bB][0-9]+ { yyless(1); yylval = create_lexical("INT", yytext); return INT; }
 
-[a-zA-Z_][a-zA-Z0-9_]*  { printf("ID: %s\n", yytext); }
+[0-9][a-zA-Z] {
+        if (strcmp(yytext, "3c") == 0) {
+                LOG_ERROR_A(yylineno);
+        } else {
+                yyless(1);
+                yylval = create_lexical("INT", yytext);
+                return INT;
+        }
+}
 
-"+" { printf("PLUS\n"); }
-"-" { printf("MINUS\n"); }
-"*" { printf("MUL STAR\n"); }
-"/" { printf("DIV\n"); }
-"=" { printf("ASSIGNOP\n"); }
-"&&" { printf("AND\n"); }
-"||" { printf("OR\n"); }
-"." { printf("DOT\n"); }
-"!" { printf("NOT\n"); }
+"if" { yylval = create_lexical("IF", NULL); return IF; }
+"else" { yylval = create_lexical("ELSE", NULL); return ELSE; }
+"while" { yylval = create_lexical("WHILE", NULL); return WHILE; }
+"struct" { yylval = create_lexical("STRUCT", NULL); return STRUCT; }
+"return" { yylval = create_lexical("RETURN", NULL); return RETURN; }
+"int" { yylval = create_lexical("TYPE", "int"); return TYPE; }
+"float" { yylval = create_lexical("TYPE", "float"); return TYPE; }
 
-"(" { printf("LP\n"); }
-")" { printf("RP\n"); }
-"[" { printf("LB\n"); }
-"]" { printf("RB\n"); }
-"{" { printf("LC\n"); }
-"}" { printf("RC\n"); }
-";" { printf("SEMI\n"); }
-"," { printf("COMMA\n"); }
->|<|>=|<=|==|!= { printf("RELOP\n"); }
+{id}  { yylval = create_lexical("ID", yytext); return ID; }
 
-"//"[^\n]* { /* skip */ }
+"+" { yylval = create_lexical("PLUS", NULL); return PLUS; }
+"-" { yylval = create_lexical("MINUS", NULL); return MINUS; }
+"*" { yylval = create_lexical("STAR", NULL); return STAR; }
+"/" { yylval = create_lexical("DIV", NULL); return DIV; }
+"=" { yylval = create_lexical("ASSIGNOP", NULL); return ASSIGNOP; }
+"&&" { yylval = create_lexical("AND", NULL); return AND; }
+"||" { yylval = create_lexical("OR", NULL); return OR; }
+"." { yylval = create_lexical("DOT", NULL); return DOT; }
+"!" { yylval = create_lexical("NOT", NULL); return NOT; }
+
+"(" { yylval = create_lexical("LP", NULL); return LP; }
+")" { yylval = create_lexical("RP", NULL); return RP; }
+"[" { yylval = create_lexical("LB", NULL); return LB; }
+"]" { yylval = create_lexical("RB", NULL); return RB; }
+"{" { yylval = create_lexical("LC", NULL); return LC; }
+"}" { yylval = create_lexical("RC", NULL); return RC; }
+";" { yylval = create_lexical("SEMI", NULL); return SEMI; }
+"," { yylval = create_lexical("COMMA", NULL); return COMMA; }
+>|<|>=|<=|==|!= { yylval = create_lexical("RELOP", NULL); return RELOP; }
+
+"//"[^\n]* { report_error_b(yylineno); }
 
 "/*" {
-    comment_depth++;
-    BEGIN(COMMENT);
+        comment_start_line = yylineno;
+        BEGIN(COMMENT);
 }
+
+"*/" { LOG_ERROR_A(yylineno); }
 
 <COMMENT>"*/" {
-    comment_depth--;
-    if (comment_depth == 0) {
+        int line = comment_start_line;
+        while (line <= yylineno) {
+                report_error_b(line);
+                line++;
+        }
+        comment_start_line = -1;
         BEGIN(INITIAL);
-    }
 }
 
-<COMMENT>"/*" { 
-    comment_depth++;
-    printf("ERROR\n");
+<COMMENT>"/*" { /* skip */ }
+
+<COMMENT><<EOF>> {
+        int line = comment_start_line;
+        if (line < 0) line = yylineno;
+        while (line <= yylineno) {
+                report_error_b(line);
+                line++;
+        }
+        yyterminate();
 }
-<COMMENT>[^*/]+ { /* skip */ }
+
 <COMMENT>. { /* skip */ }
-<COMMENT>\n { /* skip */ }
+<COMMENT>\n { yycolumn = 1; /* skip */ }
 
-[ \t\n]+ { /* skip */ }
+[ \t]+ { /* skip */ }
+\n { yycolumn = 1; /* skip */ }
 
-. { printf("UNKNOWN: %s\n", yytext); }
+{scientific_err}|{float_err}|{oct_err}|{hex_err}|{id_err} { LOG_ERROR_A(yylineno); }
+. { LOG_ERROR_A(yylineno); }
 
 %%
-
-int main(int argc, char** argv) { 
-    if (argc > 1) { 
-        if (!(yyin = fopen(argv[1], "r"))) { 
-            perror(argv[1]); 
-            return 1;
-        }
-    }
-    while (yylex() != 0);
-    return 0;
-}
