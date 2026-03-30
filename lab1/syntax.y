@@ -1,13 +1,16 @@
 %{
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "tree.h"
+int fileno(FILE *stream);
 #include "lex.yy.c"
 extern FILE *yyin;
 extern int yylineno;
 extern int yychar;
 int yylex(void);
 void yyerror(const char *msg);
-void report_error_a(int line);
+void report_error_a(int line, const char *detail);
 void report_error_b(int line);
 void flush_errors_sorted(void);
 int error_count = 0;
@@ -15,8 +18,12 @@ int error_lineno = 0;
 int last_error_line = -1;
 int last_lexical_error_line = -1;
 #define MAX_REPORTED_LINE 65536
+#define MAX_ERROR_MSG_LEN 256
 unsigned char reported_a_line[MAX_REPORTED_LINE] = {0};
 unsigned char reported_b_line[MAX_REPORTED_LINE] = {0};
+char a_error_msg[MAX_REPORTED_LINE][MAX_ERROR_MSG_LEN] = {{0}};
+char b_error_msg[MAX_REPORTED_LINE][MAX_ERROR_MSG_LEN] = {{0}};
+char pending_bison_msg[MAX_ERROR_MSG_LEN] = {0};
 
 TreeNode *root;
 
@@ -35,6 +42,14 @@ extern int yydebug;
         error_count++; \
         reported_b_line[(line)] = 1; \
         last_error_line = (line); \
+        if (pending_bison_msg[0] != '\0') { \
+            snprintf(b_error_msg[(line)], MAX_ERROR_MSG_LEN, "%s", pending_bison_msg); \
+        } else { \
+            snprintf(b_error_msg[(line)], MAX_ERROR_MSG_LEN, "illegal syntax format"); \
+        } \
+        pending_bison_msg[0] = '\0'; \
+    } else { \
+        pending_bison_msg[0] = '\0'; \
     }
 
 #define LOG_ERROR_B_UNLESS_LEXICAL(line) \
@@ -70,6 +85,8 @@ extern int yydebug;
 %left STAR DIV
 %right UMINUS NOT
 %left LB DOT
+%nonassoc LOWER_THAN_ELSE
+%nonassoc ELSE
 
 %%
 
@@ -226,8 +243,7 @@ ParamDec : Specifier VarDec { TreeNode *node = create_syntax("ParamDec", @$.firs
         if ($2) add_child(node, $2);
         $$ = node;
         }
-    | Specifier { LOG_ERROR_B(@$.first_line); yyerrok; $$ = create_empty(); }
-    | error { LOG_ERROR_B(@$.first_line); yyerrok; yyclearin; $$ = create_empty(); };
+    | Specifier { LOG_ERROR_B(@$.first_line); yyerrok; $$ = create_empty(); };
 
 // statements
 CompSt : LC DefList StmtList RC { TreeNode *node = create_syntax("CompSt", @$.first_line);
@@ -271,7 +287,7 @@ Stmt : Exp SEMI { TreeNode *node = create_syntax("Stmt", @$.first_line);
         }
     | RETURN Exp error { LOG_ERROR_B(@3.first_line); yyerrok; $$ = create_empty(); }
     | IF LP error RP Stmt ELSE Stmt { LOG_ERROR_B(@3.first_line); yyerrok; $$ = create_empty(); }
-    | IF LP Exp RP Stmt { TreeNode *node = create_syntax("Stmt", @$.first_line);
+    | IF LP Exp RP Stmt %prec LOWER_THAN_ELSE { TreeNode *node = create_syntax("Stmt", @$.first_line);
         if ($1) add_child(node, $1);
         if ($2) add_child(node, $2);
         if ($3) add_child(node, $3);
@@ -297,8 +313,7 @@ Stmt : Exp SEMI { TreeNode *node = create_syntax("Stmt", @$.first_line);
         if ($5) add_child(node, $5);
         $$ = node;
         }
-    | error SEMI { LOG_ERROR_B(@$.first_line); yyerrok; $$ = create_empty(); }
-    | error RC { LOG_ERROR_B(@$.first_line); yyerrok; $$ = create_empty(); };
+    | error SEMI { LOG_ERROR_B(@$.first_line); yyerrok; $$ = create_empty(); };
 
 // local definitions
 DefList : Def DefList { TreeNode *node = create_syntax("DefList", @1.first_line);
@@ -480,13 +495,21 @@ Args : Exp COMMA Args { TreeNode *node = create_syntax("Args", @$.first_line);
 
 %%
 void yyerror(const char *msg) {
+    if (msg) {
+        snprintf(pending_bison_msg, MAX_ERROR_MSG_LEN, "%s", msg);
+    }
     error_count++;
 }
 
-void report_error_a(int line) {
+void report_error_a(int line, const char *detail) {
     last_lexical_error_line = line;
     if (line >= 0 && line < MAX_REPORTED_LINE && !reported_a_line[line]) {
         reported_a_line[line] = 1;
+        if (detail && detail[0] != '\0') {
+            snprintf(a_error_msg[line], MAX_ERROR_MSG_LEN, "invalid token \"%s\"", detail);
+        } else {
+            snprintf(a_error_msg[line], MAX_ERROR_MSG_LEN, "invalid lexical token");
+        }
         error_count++;
     }
 }
@@ -499,11 +522,11 @@ void flush_errors_sorted(void) {
     int line;
     for (line = 1; line < MAX_REPORTED_LINE; line++) {
         if (reported_b_line[line]) {
-            printf("Error type B at Line %d: syntax error\n", line);
+            printf("Error type B at Line %d: %s\n", line, b_error_msg[line]);
             continue;
         }
         if (reported_a_line[line]) {
-            printf("Error type A at Line %d: lexical error\n", line);
+            printf("Error type A at Line %d: %s\n", line, a_error_msg[line]);
         }
     }
 }

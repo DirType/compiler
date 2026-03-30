@@ -5,14 +5,14 @@
 #include "syntax.tab.h" 
 extern int error_count;
 extern int last_lexical_error_line;
-extern void report_error_a(int line);
+extern void report_error_a(int line, const char *detail);
 extern void report_error_b(int line);
 int yycolumn = 1;
 int comment_start_line = -1;
 
 #define LOG_ERROR_A(line) \
         do { \
-                report_error_a((line)); \
+                report_error_a((line), yytext); \
         } while (0)
 
 #define YY_USER_ACTION \
