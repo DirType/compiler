@@ -8,11 +8,11 @@ int fileno(FILE *stream);
 extern FILE *yyin;
 extern int yylineno;
 extern int yychar;
-int yylex(void);
+int yylex();
 void yyerror(const char *msg);
 void report_error_a(int line, const char *detail);
 void report_error_b(int line);
-void flush_errors_sorted(void);
+void flush_errors_sorted();
 int error_count = 0;
 int error_lineno = 0;
 int last_error_line = -1;
@@ -29,8 +29,8 @@ TreeNode *root;
 
 #define YYSTYPE TreeNode*
 
-//#define DEBUG
-#ifdef DEBUG
+//#define DEBUG_SYN
+#ifdef DEBUG_SYN
 extern int yydebug;
 #define YYDEBUG 1
 #endif
@@ -518,7 +518,7 @@ void report_error_b(int line) {
     LOG_ERROR_B(line);
 }
 
-void flush_errors_sorted(void) {
+void flush_errors_sorted() {
     int line;
     for (line = 1; line < MAX_REPORTED_LINE; line++) {
         if (reported_b_line[line]) {
