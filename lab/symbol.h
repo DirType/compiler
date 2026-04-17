@@ -2,20 +2,20 @@
 #define SYMBOL_H
 
 #include "list.h"
+#include "type.h"
 #include "util.h"
 
 typedef enum {
-    SYMBOL_VAR_INT,
-    SYMBOL_VAR_FLOAT,
-    SYMBOL_VAR_STRUCT,
+    SYMBOL_VAR, // int float struct 具体的变量
     SYMBOL_FUNC,
-    SYMBOL_STRUCT,
+    SYMBOL_STRUCT, // STRUCT TAG struct a {} b 对应的a;
     SYMBOL_INVALID
 } SymbolKind;
 
 typedef struct Symbol {
     char *name;
     SymbolKind kind;
+    Type *type;
     int lineno;
     struct list_head list;
 } Symbol;
@@ -29,8 +29,10 @@ void symbol_table_destroy();
 /* Lookup in global table. */
 Symbol *symbol_lookup(const char *name);
 
-/* Insert one symbol to current scope. Returns inserted symbol or NULL on OOM. */
-Symbol *symbol_insert(const char *name, SymbolKind kind, int lineno);
+/* Insert symbol with owned type object. Returns inserted symbol or NULL on OOM. */
+Symbol *symbol_insert(const char *name, SymbolKind kind, Type *type, int lineno);
+
+bool symbol_is_kind(const Symbol *sym, SymbolKind kind);
 
 void symbol_table_print();
 

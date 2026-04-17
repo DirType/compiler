@@ -121,10 +121,10 @@ ExtDef : Specifier ExtDecList SEMI { TreeNode *node = create_syntax("ExtDef", @$
         if ($3) add_child(node, $3);
         $$ = node;
         }
-    | error SEMI { yyerrok; yyclearin; $$ = create_empty(); }
-    | error ID { yyerrok; $$ = create_empty(); }
-    | error INT { yyerrok; $$ = create_empty(); }
-    | error FLOAT { yyerrok; $$ = create_empty(); };
+    | error SEMI { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; yyclearin; $$ = create_empty(); }
+    | error ID { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; $$ = create_empty(); }
+    | error INT { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; $$ = create_empty(); }
+    | error FLOAT { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; $$ = create_empty(); };
 
 ExtDecList : VarDec { TreeNode *node = create_syntax("ExtDecList", @$.first_line);
         if ($1) add_child(node, $1);
@@ -229,10 +229,10 @@ VarList : ParamDec COMMA VarList { TreeNode *node = create_syntax("VarList", @$.
         if ($3) add_child(node, $3);
         $$ = node;
         }
-    | ParamDec COMMA error VarList { LOG_ERROR_B(@$.first_line); yyerrok; yyclearin; $$ = $4; }
-    | ParamDec COMMA error { LOG_ERROR_B(@$.first_line); yyerrok; yyclearin; $$ = $1; }
-    | error COMMA VarList { LOG_ERROR_B(@$.first_line); yyerrok; yyclearin; $$ = $3; }
-    | error { LOG_ERROR_B(@$.first_line); yyerrok; yyclearin; $$ = create_empty(); }
+    | ParamDec COMMA error VarList { LOG_ERROR_B(@$.first_line); yyerrok; $$ = $4; }
+    | ParamDec COMMA error { LOG_ERROR_B(@$.first_line); yyerrok; $$ = $1; }
+    | error COMMA VarList { LOG_ERROR_B(@$.first_line); yyerrok; $$ = $3; }
+    | error { LOG_ERROR_B(@$.first_line); yyerrok; $$ = create_empty(); }
     | ParamDec { TreeNode *node = create_syntax("VarList", @$.first_line);
         if ($1) add_child(node, $1);
         $$ = node;

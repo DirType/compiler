@@ -1,10 +1,16 @@
 int x,y,w,z[10][10];
 float func;
-struct a {
+struct {
     int t;
 } b;
 struct a;
-int fun(int t) {
+int fun(int t, int q) {
+    int fuck;
     return 0;
     z = x + y;
+    if (a > b) {
+        return c;
+    } else {
+        return d;
+    }
 }

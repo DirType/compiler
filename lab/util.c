@@ -1,7 +1,5 @@
 #include "util.h"
 
-#include <stdlib.h>
-
 char *dup_string(const char *s)
 {
     size_t len;
