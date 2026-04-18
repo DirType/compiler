@@ -10,8 +10,8 @@
 #define DEBUG_MODE
 
 #ifdef DEBUG_MODE
-#define DEBUG_AST
-#define DEBUG_SEM
+// #define DEBUG_AST
+// #define DEBUG_SEM
 #endif
 
 enum log_level { DEBUG = 0,

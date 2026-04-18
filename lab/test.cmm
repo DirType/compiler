@@ -1,9 +1,9 @@
 int x,y,w,z[10][10];
 float func;
-struct {
+struct c {
     int t;
 } b;
-struct a;
+struct c a;
 int fun(int t, int q) {
     int fuck;
     return 0;

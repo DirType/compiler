@@ -46,6 +46,9 @@ Field *field_append(Field *head, Field *node);
 Field *field_clone(const Field *src);
 int field_count(const Field *head);
 void field_free(Field *field);
+bool field_equal(const Field *a, const Field *b);
+const Field *field_find(const Field *head, const char *name);
+bool find_field_name(const Field *head, const char *name);
 
 Type *type_new_int();
 Type *type_new_float();

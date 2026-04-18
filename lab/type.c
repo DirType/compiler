@@ -68,6 +68,18 @@ void field_free(Field *field)
     }
 }
 
+bool find_field_name(const Field *head, const char *name)
+{
+    const Field *cur = head;
+    while (cur) {
+        if (cur->name && name && strcmp(cur->name, name) == 0) {
+            return true;
+        }
+        cur = cur->next;
+    }
+    return false;
+}
+
 Type *type_new_int()
 {
     return type_alloc(TYPE_INT);
@@ -145,8 +157,6 @@ Type *type_new_function(Type *ret, Field *params, int defined)
 
 Type *type_clone(const Type *src)
 {
-    Type *cloned;
-
     if (!src) {
         return NULL;
     }
@@ -157,16 +167,11 @@ Type *type_clone(const Type *src)
     case TYPE_FLOAT:
         return type_new_float();
     case TYPE_ARRAY:
-        return type_new_array(type_clone(src->u.array.elem),
-                              src->u.array.dim_count,
-                              src->u.array.dims);
+        return type_new_array(type_clone(src->u.array.elem), src->u.array.dim_count, src->u.array.dims);
     case TYPE_STRUCT:
         return type_new_struct(src->u.st.tag, field_clone(src->u.st.fields));
     case TYPE_FUNCTION:
-        cloned = type_new_function(type_clone(src->u.fn.ret),
-                                   field_clone(src->u.fn.params),
-                                   src->u.fn.defined);
-        return cloned;
+        return type_new_function(type_clone(src->u.fn.ret), field_clone(src->u.fn.params), src->u.fn.defined);
     default:
         return NULL;
     }
@@ -196,18 +201,31 @@ Field *field_clone(const Field *src)
     return head;
 }
 
-static bool field_equal(const Field *a, const Field *b)
+bool field_equal(const Field *a, const Field *b)
 {
     const Field *pa = a;
     const Field *pb = b;
 
     while (pa && pb) {
-        if (!type_equal(pa->type, pb->type))
+        if (!type_equal(pa->type, pb->type)) {
             return false;
+        }
         pa = pa->next;
         pb = pb->next;
     }
     return pa == NULL && pb == NULL;
+}
+
+const Field *field_find(const Field *head, const char *name)
+{
+    const Field *cur = head;
+    while (cur) {
+        if (cur->name && name && strcmp(cur->name, name) == 0) {
+            return cur;
+        }
+        cur = cur->next;
+    }
+    return NULL;
 }
 
 bool type_equal(const Type *a, const Type *b)
