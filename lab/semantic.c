@@ -160,7 +160,9 @@ static bool visit_extdef(TreeNode *node)
 
     if (node_is(second, "FunDec")) {
         bool flag = insert_function_from_fundec(second, st.type, node->lineno);
-        flag &= visit_compst(node_child(node, 2), st.type);
+        if (flag) {
+            flag &= visit_compst(node_child(node, 2), st.type);
+        }
         free_spec_type(&st);
         return flag;
     }
@@ -204,8 +206,8 @@ static SpecType parse_specifier(TreeNode *specifier)
         if (!node_is(id_node, "ID") || !id_node->value) {
             return st;
         }
-        Symbol *existing = symbol_lookup(id_node->value);
-        if (!symbol_is_kind(existing, SYMBOL_STRUCT)) {
+        Symbol *existing = symbol_lookup_kind(id_node->value, SYMBOL_STRUCT);
+        if (!existing) {
             report_error(17, first->lineno, "undefined structure");
             return st;
         }
@@ -288,8 +290,11 @@ static bool insert_variable_from_vardec(TreeNode *vardec, Type *base_type, int l
     Symbol *existing = symbol_lookup(id_node->value);
     if (existing) {
         report_error(3, line, "redefined variable");
+
+        // Error recovery: insert a poison variable symbol
         type_free(var_type);
-        return false;
+        symbol_insert(id_node->value, SYMBOL_VAR, NULL, line);
+        return true;
     }
 
     assert(var_type->kind == TYPE_INT || var_type->kind == TYPE_FLOAT || var_type->kind == TYPE_ARRAY || var_type->kind == TYPE_STRUCT);
@@ -314,6 +319,12 @@ static bool insert_function_from_fundec(TreeNode *fundec, Type *ret_type, int li
     Symbol *existing = symbol_lookup(id_node->value);
     if (existing) {
         report_error(4, line, "redefined function");
+
+        // 报错后重复插入用特殊标记-1
+        if (symbol_is_kind(existing, SYMBOL_FUNC) &&
+            existing->type && existing->type->kind == TYPE_FUNCTION) {
+            existing->type->u.fn.defined = -1;
+        }
         return false;
     }
 
@@ -466,7 +477,9 @@ static bool collect_declist(TreeNode *declist, SpecType spec, int line, DefConte
         return false;
     }
 
-    bool flag = visit_dec(node_child(declist, 0), spec, line, ctx, out_fields);
+    TreeNode *dec = node_child(declist, 0);
+    int dec_line = (dec && dec->lineno > 0) ? dec->lineno : line;
+    bool flag = visit_dec(dec, spec, dec_line, ctx, out_fields);
     if (declist->children_num == 3 && node_is(node_child(declist, 2), "DecList")) {
         flag &= collect_declist(node_child(declist, 2), spec, line, ctx, out_fields);
     }
@@ -484,9 +497,10 @@ static bool visit_dec(TreeNode *node, SpecType spec, int line, DefContext ctx, F
         TreeNode *id_node = NULL;
         Type *field_type = build_type_from_vardec(vardec, spec.type, &id_node);
         bool flag = true;
+        int err_line = (id_node && id_node->lineno > 0) ? id_node->lineno : line;
 
         if (node->children_num == 3) {
-            report_error(15, line, "initialized field in struct");
+            report_error(15, err_line, "initialized field in struct");
             flag = false;
         }
 
@@ -496,7 +510,7 @@ static bool visit_dec(TreeNode *node, SpecType spec, int line, DefContext ctx, F
         }
 
         if (out_fields && find_field_name(*out_fields, id_node->value)) {
-            report_error(15, line, "redefined field in struct");
+            report_error(15, err_line, "redefined field in struct");
             type_free(field_type);
             return false;
         }
@@ -606,6 +620,10 @@ static bool visit_exp(TreeNode *node, Type **return_type)
                 return false;
             } else if (!symbol_is_kind(existing, SYMBOL_VAR)) {
                 report_error(7, node->lineno, "operand type mismatch");
+                return false;
+            } else if (!existing->type) {
+                // poison symbol from redefinition recovery
+                return false;
             } else {
                 result_type = type_clone(existing->type);
             }
@@ -654,7 +672,9 @@ static bool visit_exp(TreeNode *node, Type **return_type)
             } else if (!symbol_is_kind(existing, SYMBOL_FUNC)) {
                 report_error(11, node->lineno, "called object is not a function");
                 return false;
-            } else if (existing->type && existing->type->kind == TYPE_FUNCTION && existing->type->u.fn.param_cnt != 0) {
+            } else if (existing->type && existing->type->kind == TYPE_FUNCTION &&
+                       existing->type->u.fn.defined != -1 &&
+                       existing->type->u.fn.param_cnt != 0) {
                 if (existing->type->u.fn.param_cnt != 0) {
                     report_error(9, node->lineno, "function arguments mismatch");
                     return false;
@@ -676,14 +696,16 @@ static bool visit_exp(TreeNode *node, Type **return_type)
             TreeNode *field_id = node_child(node, 2);
             const Field *member = NULL;
 
-            if (!struct_type || struct_type->kind != TYPE_STRUCT) {
-                report_error(13, node->lineno, "illegal use of dot operator");
-            } else {
-                member = field_find(struct_type->u.st.fields, field_id ? field_id->value : NULL);
-                if (!member) {
-                    report_error(14, node->lineno, "non-existent field");
+            if (flag) {
+                if (!struct_type || struct_type->kind != TYPE_STRUCT) {
+                    report_error(13, node->lineno, "illegal use of dot operator");
                 } else {
-                    result_type = type_clone(member->type);
+                    member = field_find(struct_type->u.st.fields, field_id ? field_id->value : NULL);
+                    if (!member) {
+                        report_error(14, node->lineno, "non-existent field");
+                    } else {
+                        result_type = type_clone(member->type);
+                    }
                 }
             }
 
@@ -705,14 +727,48 @@ static bool visit_exp(TreeNode *node, Type **return_type)
         bool right_flag = visit_exp(node_child(node, 2), &rhs);
         TreeNode *op = node_child(node, 1);
 
-        if (lhs && rhs && type_equal(lhs, rhs)) {
-            result_type = type_clone(lhs);
-        } else {
+        if (lhs && rhs) {
             if (node_is(op, "ASSIGNOP")) {
-                report_error(5, node->lineno, "type mismatched for assignment");
+                if (type_equal(lhs, rhs)) {
+                    result_type = type_clone(lhs);
+                } else {
+                    report_error(5, node->lineno, "type mismatched for assignment");
+                    flag = false;
+                }
+            } else if (node_is(op, "PLUS") || node_is(op, "MINUS") || node_is(op, "STAR") || node_is(op, "DIV")) {
+                if (type_equal(lhs, rhs) &&
+                    (lhs->kind == TYPE_INT || lhs->kind == TYPE_FLOAT)) {
+                    result_type = type_clone(lhs);
+                } else {
+                    report_error(7, node->lineno, "type mismatched for operands");
+                    flag = false;
+                }
+            } else if (node_is(op, "RELOP")) {
+                if (type_equal(lhs, rhs) && (lhs->kind == TYPE_INT || lhs->kind == TYPE_FLOAT)) {
+                    result_type = type_new_int();
+                } else {
+                    report_error(7, node->lineno, "type mismatched for operands");
+                    flag = false;
+                }
+            } else if (node_is(op, "AND") || node_is(op, "OR")) {
+                if (lhs->kind == TYPE_INT && rhs->kind == TYPE_INT) {
+                    result_type = type_new_int();
+                } else {
+                    report_error(7, node->lineno, "type mismatched for operands");
+                    flag = false;
+                }
             } else {
-                report_error(7, node->lineno, "type mismatched for operands");
+                // should never reach
+                log(ERROR, "invalid op");
+                if (type_equal(lhs, rhs)) {
+                    result_type = type_clone(lhs);
+                } else {
+                    report_error(7, node->lineno, "type mismatched for operands");
+                    flag = false;
+                }
             }
+        } else {
+            // already reported
             flag = false;
         }
 
@@ -730,7 +786,7 @@ static bool visit_exp(TreeNode *node, Type **return_type)
             type_free(result_type);
         }
 
-        return left_flag & right_flag;
+        return left_flag & right_flag & flag;
     }
 
     if (node->children_num == 4) {
@@ -788,8 +844,9 @@ static bool visit_exp(TreeNode *node, Type **return_type)
             }
 
             bool args_ok = visit_args(node_child(node, 2), &actual_args);
-            if (flag && existing->type && existing->type->kind == TYPE_FUNCTION) {
-                if (!field_equal(existing->type->u.fn.params, actual_args)) {
+            if (flag && args_ok && existing->type && existing->type->kind == TYPE_FUNCTION) {
+                if (existing->type->u.fn.defined != -1 &&
+                    !field_equal(existing->type->u.fn.params, actual_args)) {
                     report_error(9, node->lineno, "function arguments mismatch");
                     flag = false;
                 } else {

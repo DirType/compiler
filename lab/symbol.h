@@ -29,6 +29,9 @@ void symbol_table_destroy();
 /* Lookup in global table. */
 Symbol *symbol_lookup(const char *name);
 
+/* Lookup by name and symbol kind in global table. */
+Symbol *symbol_lookup_kind(const char *name, SymbolKind kind);
+
 /* Insert symbol with owned type object. Returns inserted symbol or NULL on OOM. */
 Symbol *symbol_insert(const char *name, SymbolKind kind, Type *type, int lineno);
 

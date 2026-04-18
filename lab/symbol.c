@@ -67,6 +67,25 @@ Symbol *symbol_lookup(const char *name)
     return NULL;
 }
 
+Symbol *symbol_lookup_kind(const char *name, SymbolKind kind)
+{
+    Symbol *pos;
+
+    if (!name)
+        return NULL;
+
+    if (list_empty(&symbols))
+        return NULL;
+
+    list_for_each_entry(pos, &symbols, list)
+    {
+        if (pos->kind == kind && pos->name && strcmp(pos->name, name) == 0)
+            return pos;
+    }
+
+    return NULL;
+}
+
 Symbol *symbol_insert(const char *name, SymbolKind kind, Type *type, int lineno)
 {
     Symbol *sym = (Symbol *)malloc(sizeof(Symbol));
