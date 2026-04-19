@@ -121,6 +121,12 @@ ExtDef : Specifier ExtDecList SEMI { TreeNode *node = create_syntax("ExtDef", @$
         if ($3) add_child(node, $3);
         $$ = node;
         }
+    | Specifier FunDec SEMI {  TreeNode *node = create_syntax("ExtDef", @$.first_line);
+        if ($1) add_child(node, $1);
+        if ($2) add_child(node, $2);
+        if ($3) add_child(node, $3);
+        $$ = node;
+    }
     | error SEMI { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; yyclearin; $$ = create_empty(); }
     | error ID { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; $$ = create_empty(); }
     | error INT { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; $$ = create_empty(); }

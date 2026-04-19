@@ -116,6 +116,22 @@ bool symbol_is_kind(const Symbol *sym, SymbolKind kind)
     return sym && sym->kind == kind;
 }
 
+void symbol_for_each_function(void (*callback)(Symbol *sym, void *ctx), void *ctx)
+{
+    Symbol *pos;
+
+    if (!callback || list_empty(&symbols)) {
+        return;
+    }
+
+    list_for_each_entry(pos, &symbols, list)
+    {
+        if (pos->kind == SYMBOL_FUNC && pos->type && pos->type->kind == TYPE_FUNCTION) {
+            callback(pos, ctx);
+        }
+    }
+}
+
 void symbol_table_print()
 {
     Symbol *pos;

@@ -7,10 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define DEBUG_MODE
+// #define DEBUG_MODE
 
 #ifdef DEBUG_MODE
-// #define DEBUG_AST
+#define DEBUG_AST
 #define DEBUG_SEM
 #endif
 

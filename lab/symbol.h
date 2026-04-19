@@ -37,6 +37,9 @@ Symbol *symbol_insert(const char *name, SymbolKind kind, Type *type, int lineno)
 
 bool symbol_is_kind(const Symbol *sym, SymbolKind kind);
 
+/* Iterate all function symbols. */
+void symbol_for_each_function(void (*callback)(Symbol *sym, void *ctx), void *ctx);
+
 void symbol_table_print();
 
 #endif

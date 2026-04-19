@@ -4,6 +4,7 @@
 #include "tree.h"
 #include "type.h"
 #include "util.h"
+#include <stdbool.h>
 
 typedef enum {
     SPEC_INT,
@@ -36,9 +37,9 @@ static bool visit_extdef(TreeNode *node);
 static SpecType parse_specifier(TreeNode *specifier);
 static bool collect_extdeclist(TreeNode *extdeclist, SpecType spec, int line);
 static bool insert_variable_from_vardec(TreeNode *vardec, Type *base_type, int line);
-static bool insert_function_from_fundec(TreeNode *fundec, Type *ret_type, int line);
-static bool collect_varlist(TreeNode *varlist, int line, Field **params_head);
-static bool collect_paramdec(TreeNode *paramdec, int line, Field **out_field);
+static bool insert_function_from_fundec(TreeNode *fundec, Type *ret_type, int line, int defined);
+static bool collect_varlist(TreeNode *varlist, int line, Field **params_head, bool insert_symbol);
+static bool collect_paramdec(TreeNode *paramdec, int line, Field **out_field, bool insert_symbol);
 static bool visit_compst(TreeNode *node, Type *expected_ret_type);
 static bool visit_deflist(TreeNode *node, DefContext ctx, Field **out_fields);
 static bool visit_def(TreeNode *node, DefContext ctx, Field **out_fields);
@@ -49,6 +50,7 @@ static bool visit_stmt(TreeNode *node, Type *expected_ret_type);
 static bool visit_exp(TreeNode *node, Type **return_type);
 static bool visit_args(TreeNode *node, Field **actual_args);
 static bool is_lvalue_exp(TreeNode *exp);
+static void check_undefined_function(Symbol *sym, void *ctx);
 
 static void free_spec_type(SpecType *spec)
 {
@@ -159,8 +161,15 @@ static bool visit_extdef(TreeNode *node)
     }
 
     if (node_is(second, "FunDec")) {
-        bool flag = insert_function_from_fundec(second, st.type, node->lineno);
-        if (flag) {
+        TreeNode *third = node_child(node, 2);
+        int defined = 0;
+        if (node_is(third, "SEMI")) {
+            defined = 0;
+        } else if (node_is(third, "CompSt")) {
+            defined = 1;
+        }
+        bool flag = insert_function_from_fundec(second, st.type, node->lineno, defined);
+        if (flag && defined) {
             flag &= visit_compst(node_child(node, 2), st.type);
         }
         free_spec_type(&st);
@@ -305,7 +314,7 @@ static bool insert_variable_from_vardec(TreeNode *vardec, Type *base_type, int l
     return true;
 }
 
-static bool insert_function_from_fundec(TreeNode *fundec, Type *ret_type, int line)
+static bool insert_function_from_fundec(TreeNode *fundec, Type *ret_type, int line, int defined)
 {
     if (!node_is(fundec, "FunDec") || !ret_type) {
         return false;
@@ -316,54 +325,86 @@ static bool insert_function_from_fundec(TreeNode *fundec, Type *ret_type, int li
         return false;
     }
 
-    Symbol *existing = symbol_lookup(id_node->value);
-    if (existing) {
-        report_error(4, line, "redefined function");
-
-        // 报错后重复插入用特殊标记-1
-        if (symbol_is_kind(existing, SYMBOL_FUNC) &&
-            existing->type && existing->type->kind == TYPE_FUNCTION) {
-            existing->type->u.fn.defined = -1;
-        }
-        return false;
-    }
-
     bool flag = true;
     Field *params = NULL;
     // FunDec -> ID LP VarList RP
     if (fundec->children_num == 4) {
         TreeNode *varlist = node_child(fundec, 2);
         if (node_is(varlist, "VarList")) {
-            flag &= collect_varlist(varlist, line, &params);
+            flag &= collect_varlist(varlist, line, &params, defined == 1 ? true : false);
         }
     }
 
-    Type *func_type = type_new_function(type_clone(ret_type), params, 1);
-    if (!func_type) {
+    Type *new_func_type = type_new_function(type_clone(ret_type), params, defined);
+    if (!new_func_type) {
         return false;
     }
 
-    if (!symbol_insert(id_node->value, SYMBOL_FUNC, func_type, line)) {
+    Symbol *existing = symbol_lookup(id_node->value);
+    if (!existing) {
+        // 未定义
+        if (!symbol_insert(id_node->value, SYMBOL_FUNC, new_func_type, line)) {
+            type_free(new_func_type);
+            return false;
+        }
+        return flag;
+    }
+
+    if (!symbol_is_kind(existing, SYMBOL_FUNC) || !existing->type || existing->type->kind != TYPE_FUNCTION) {
+        // 存疑
+        report_error(19, line, "inconsistent declaration of function");
+        type_free(new_func_type);
         return false;
+    }
+
+    Type *old_func_type = existing->type;
+    bool same_signature = type_equal(old_func_type, new_func_type);
+
+    if (defined == 0) {
+        if (!same_signature) {
+            report_error(19, line, "inconsistent declaration of function");
+            // old_func_type->u.fn.defined = -1; // 是否标记存疑
+            type_free(new_func_type);
+            return false;
+        }
+        type_free(new_func_type);
+        return flag;
+    } else {
+        if (old_func_type->u.fn.defined == 1) {
+            report_error(4, line, "redefined function");
+            old_func_type->u.fn.defined = -1;
+            type_free(new_func_type);
+            return false;
+        } else {
+            if (!same_signature) {
+                report_error(19, line, "inconsistent declaration of function");
+                // old_func_type->u.fn.defined = -1; // 是否标记存疑
+                type_free(new_func_type);
+                return false;
+            }
+            old_func_type->u.fn.defined = 1;
+            type_free(new_func_type);
+            return flag;
+        }
     }
 
     return flag;
 }
 
-static bool collect_varlist(TreeNode *varlist, int line, Field **params_head)
+static bool collect_varlist(TreeNode *varlist, int line, Field **params_head, bool insert_symbol)
 {
     if (!node_is(varlist, "VarList")) {
         return false;
     }
 
-    bool flag = collect_paramdec(node_child(varlist, 0), line, params_head);
+    bool flag = collect_paramdec(node_child(varlist, 0), line, params_head, insert_symbol);
     if (varlist->children_num == 3 && node_is(node_child(varlist, 2), "VarList")) {
-        flag &= collect_varlist(node_child(varlist, 2), line, params_head);
+        flag &= collect_varlist(node_child(varlist, 2), line, params_head, insert_symbol);
     }
     return flag;
 }
 
-static bool collect_paramdec(TreeNode *paramdec, int line, Field **out_field)
+static bool collect_paramdec(TreeNode *paramdec, int line, Field **out_field, bool insert_symbol)
 {
     if (!node_is(paramdec, "ParamDec")) {
         return false;
@@ -382,9 +423,11 @@ static bool collect_paramdec(TreeNode *paramdec, int line, Field **out_field)
         return false;
     }
 
-    if (!insert_variable_from_vardec(vardec, st.type, line)) {
-        free_spec_type(&st);
-        return false;
+    if (insert_symbol) {
+        if (!insert_variable_from_vardec(vardec, st.type, line)) {
+            free_spec_type(&st);
+            return false;
+        }
     }
 
     TreeNode *id_node = NULL;
@@ -945,12 +988,31 @@ static bool is_lvalue_exp(TreeNode *exp)
     return false;
 }
 
+static void check_undefined_function(Symbol *sym, void *ctx)
+{
+    (void)ctx;
+
+    if (!sym || !sym->type || sym->type->kind != TYPE_FUNCTION) {
+        return;
+    }
+
+    if (sym->type->u.fn.defined == 0) {
+        report_error(18, sym->lineno, "declared but undefined function");
+    }
+}
+
+void check_function()
+{
+    symbol_for_each_function(check_undefined_function, NULL);
+}
+
 void semantic_check(TreeNode *root)
 {
     sem_error_reset();
     symbol_table_init();
 
     visit_program(root);
+    check_function();
 #ifdef DEBUG_SEM
     symbol_table_print();
 #endif
