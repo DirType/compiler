@@ -8,11 +8,11 @@ int fileno(FILE *stream);
 extern FILE *yyin;
 extern int yylineno;
 extern int yychar;
-int yylex(void);
+int yylex();
 void yyerror(const char *msg);
 void report_error_a(int line, const char *detail);
 void report_error_b(int line);
-void flush_errors_sorted(void);
+void flush_errors_sorted();
 int error_count = 0;
 int error_lineno = 0;
 int last_error_line = -1;
@@ -29,8 +29,8 @@ TreeNode *root;
 
 #define YYSTYPE TreeNode*
 
-//#define DEBUG
-#ifdef DEBUG
+//#define DEBUG_SYN
+#ifdef DEBUG_SYN
 extern int yydebug;
 #define YYDEBUG 1
 #endif
@@ -121,10 +121,16 @@ ExtDef : Specifier ExtDecList SEMI { TreeNode *node = create_syntax("ExtDef", @$
         if ($3) add_child(node, $3);
         $$ = node;
         }
-    | error SEMI { yyerrok; yyclearin; $$ = create_empty(); }
-    | error ID { yyerrok; $$ = create_empty(); }
-    | error INT { yyerrok; $$ = create_empty(); }
-    | error FLOAT { yyerrok; $$ = create_empty(); };
+    | Specifier FunDec SEMI {  TreeNode *node = create_syntax("ExtDef", @$.first_line);
+        if ($1) add_child(node, $1);
+        if ($2) add_child(node, $2);
+        if ($3) add_child(node, $3);
+        $$ = node;
+    }
+    | error SEMI { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; yyclearin; $$ = create_empty(); }
+    | error ID { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; $$ = create_empty(); }
+    | error INT { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; $$ = create_empty(); }
+    | error FLOAT { LOG_ERROR_B_UNLESS_LEXICAL(@$.first_line); yyerrok; $$ = create_empty(); };
 
 ExtDecList : VarDec { TreeNode *node = create_syntax("ExtDecList", @$.first_line);
         if ($1) add_child(node, $1);
@@ -229,10 +235,10 @@ VarList : ParamDec COMMA VarList { TreeNode *node = create_syntax("VarList", @$.
         if ($3) add_child(node, $3);
         $$ = node;
         }
-    | ParamDec COMMA error VarList { LOG_ERROR_B(@$.first_line); yyerrok; yyclearin; $$ = $4; }
-    | ParamDec COMMA error { LOG_ERROR_B(@$.first_line); yyerrok; yyclearin; $$ = $1; }
-    | error COMMA VarList { LOG_ERROR_B(@$.first_line); yyerrok; yyclearin; $$ = $3; }
-    | error { LOG_ERROR_B(@$.first_line); yyerrok; yyclearin; $$ = create_empty(); }
+    | ParamDec COMMA error VarList { LOG_ERROR_B(@$.first_line); yyerrok; $$ = $4; }
+    | ParamDec COMMA error { LOG_ERROR_B(@$.first_line); yyerrok; $$ = $1; }
+    | error COMMA VarList { LOG_ERROR_B(@$.first_line); yyerrok; $$ = $3; }
+    | error { LOG_ERROR_B(@$.first_line); yyerrok; $$ = create_empty(); }
     | ParamDec { TreeNode *node = create_syntax("VarList", @$.first_line);
         if ($1) add_child(node, $1);
         $$ = node;
@@ -518,7 +524,7 @@ void report_error_b(int line) {
     LOG_ERROR_B(line);
 }
 
-void flush_errors_sorted(void) {
+void flush_errors_sorted() {
     int line;
     for (line = 1; line < MAX_REPORTED_LINE; line++) {
         if (reported_b_line[line]) {

@@ -1,32 +1,49 @@
-.PHONY: all build run clean
+CC       := gcc
+CFLAGS   := -std=c99 -Wall -Wextra -MMD -MP
+LDFLAGS  :=
+LDLIBS   := -lfl
+
+BISON    := bison
+FLEX     := flex
+
+TARGET   := parser
+INPUT    ?= test.cmm
+
+USER_SRCS := $(filter-out syntax.tab.c lex.yy.c, $(wildcard *.c))
+SRCS      := $(USER_SRCS) syntax.tab.c
+OBJS      := $(SRCS:.c=.o)
+DEPS      := $(OBJS:.o=.d)
+
+GENERATED := lex.yy.c syntax.tab.c syntax.tab.h syntax.output
+
+.PHONY: all build run clean clean-intermediate
 
 all: build run
 
-build: parser
+build: $(TARGET) clean-intermediate
 
-parser: syntax.tab.o tree.o main.o
-	gcc -o parser tree.o syntax.tab.o main.o -lfl
-
-lex.yy.c: lexical.l syntax.tab.h
-	flex -o lex.yy.c lexical.l
+$(TARGET): $(OBJS)
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LDLIBS)
 
 syntax.tab.c syntax.tab.h: syntax.y
-	bison -o syntax.tab.c -d -v syntax.y
+	$(BISON) -o syntax.tab.c -d -v syntax.y
 
-syntax.tab.o: syntax.tab.c lex.yy.c
-	gcc -std=c99 -c syntax.tab.c -o syntax.tab.o
+lex.yy.c: lexical.l syntax.tab.h
+	$(FLEX) -o $@ lexical.l
 
-tree.o: tree.c tree.h
-	gcc -std=c99 -c tree.c -o tree.o
+# syntax.tab.c includes lex.yy.c directly, so ensure lexer is generated first.
+syntax.tab.o: lex.yy.c
 
-main.o: main.c tree.h
-	gcc -std=c99 -c main.c -o main.o
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
 
-run: parser
-	./parser test.cmm
+run: $(TARGET)
+	./$(TARGET) $(INPUT)
 
 clean:
-	rm -f parser lex.yy.c syntax.tab.c syntax.tab.h syntax.output
-	rm -f tree.o main.o syntax.tab.o lex.yy.o tree.d main.d
-	rm -f lex.yy.c syntax.tab.c syntax.tab.h
-	rm -f *~
+	rm -f $(TARGET) $(OBJS) $(DEPS) $(GENERATED) *~
+
+clean-intermediate:
+	rm -f $(OBJS) $(DEPS) $(GENERATED)
+
+-include $(DEPS)

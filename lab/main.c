@@ -1,19 +1,18 @@
+#include "sem_error.h"
+#include "semantic.h"
 #include "tree.h"
+#include "util.h"
 #include <stdio.h>
 
 extern FILE *yyin;
 extern TreeNode *root;
 extern int error_count;
-void flush_errors_sorted(void);
+void flush_errors_sorted();
 
-int yyparse(void);
+int yyparse();
 
 int main(int argc, char **argv)
 {
-#ifdef DEBUG
-    extern int yydebug;
-    yydebug = 1;
-#endif
     if (argc <= 1)
         return 1;
 
@@ -28,7 +27,14 @@ int main(int argc, char **argv)
     flush_errors_sorted();
 
     if (error_count == 0 && root) {
+        semantic_check(root);
+        if (sem_error_count() == 0) {
+            // do nothing
+        }
+#ifdef DEBUG_AST
+        printf("\n AST\n");
         print_tree(root, 0);
+#endif
         free_tree(root);
     }
 
