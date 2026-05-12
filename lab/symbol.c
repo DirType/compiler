@@ -132,6 +132,18 @@ void symbol_for_each_function(void (*callback)(Symbol *sym, void *ctx), void *ct
     }
 }
 
+bool symbol_table_has_struct(void)
+{
+    Symbol *pos;
+
+    list_for_each_entry(pos, &symbols, list)
+    {
+        if (type_contains_struct(pos->type))
+            return true;
+    }
+    return false;
+}
+
 void symbol_table_print()
 {
     Symbol *pos;

@@ -3,6 +3,8 @@
 
 #include "util.h"
 
+struct TreeNode;
+
 typedef enum {
     TYPE_INT,
     TYPE_FLOAT,
@@ -59,6 +61,9 @@ Type *type_new_function(Type *ret, Field *params, int defined);
 Type *type_clone(const Type *src);
 bool type_equal(const Type *a, const Type *b);
 const char *type_kind_name(TypeKind kind);
+int type_size(const Type *type);
 void type_free(Type *type);
+Type *type_from_specifier(struct TreeNode *specifier);
+bool type_contains_struct(const Type *type);
 
 #endif

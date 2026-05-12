@@ -40,6 +40,7 @@ bool symbol_is_kind(const Symbol *sym, SymbolKind kind);
 /* Iterate all function symbols. */
 void symbol_for_each_function(void (*callback)(Symbol *sym, void *ctx), void *ctx);
 
+bool symbol_table_has_struct(void);
 void symbol_table_print();
 
 #endif

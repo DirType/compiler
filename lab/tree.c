@@ -138,3 +138,26 @@ TreeNode *node_child(TreeNode *node, int idx)
         return NULL;
     return node->children[idx];
 }
+
+TreeNode *tree_get_vardec_id(TreeNode *vardec)
+{
+    if (!node_is(vardec, "VarDec")) {
+        return NULL;
+    }
+
+    TreeNode *cur = vardec;
+    while (node_is(cur, "VarDec") && cur->children_num == 4 && node_is(node_child(cur, 1), "LB")) {
+        cur = node_child(cur, 0);
+    }
+
+    if (!node_is(cur, "VarDec") || cur->children_num != 1) {
+        return NULL;
+    }
+
+    TreeNode *id = node_child(cur, 0);
+    if (!node_is(id, "ID")) {
+        return NULL;
+    }
+
+    return id;
+}

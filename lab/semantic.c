@@ -5,6 +5,7 @@
 #include "type.h"
 #include "util.h"
 #include <stdbool.h>
+#include <string.h>
 
 typedef enum {
     SPEC_INT,
@@ -723,6 +724,8 @@ static bool visit_exp(TreeNode *node, Type **return_type)
                     return false;
                 }
                 result_type = type_clone(existing->type->u.fn.ret);
+            } else {
+                result_type = type_new_int();
             }
 
             if (return_type) {
@@ -1011,11 +1014,13 @@ void semantic_check(TreeNode *root)
     sem_error_reset();
     symbol_table_init();
 
+    /* Register built-in functions */
+    symbol_insert("read", SYMBOL_FUNC, type_new_function(type_new_int(), NULL, 1), 0);
+    symbol_insert("write", SYMBOL_FUNC, type_new_function(type_new_int(), field_new(NULL, type_new_int()), 1), 0);
+
     visit_program(root);
     check_function();
 #ifdef DEBUG_SEM
     symbol_table_print();
 #endif
-
-    symbol_table_destroy();
 }

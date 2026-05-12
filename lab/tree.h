@@ -23,5 +23,6 @@ void free_tree(TreeNode *node);
 
 bool node_is(TreeNode *node, const char *name);
 TreeNode *node_child(TreeNode *node, int idx);
+TreeNode *tree_get_vardec_id(TreeNode *vardec);
 
 #endif

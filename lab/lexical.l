@@ -91,9 +91,9 @@ id_err [0-9][a-zA-Z0-9_]*
 "}" { yylval = create_lexical("RC", NULL); return RC; }
 ";" { yylval = create_lexical("SEMI", NULL); return SEMI; }
 "," { yylval = create_lexical("COMMA", NULL); return COMMA; }
->|<|>=|<=|==|!= { yylval = create_lexical("RELOP", NULL); return RELOP; }
+>|<|>=|<=|==|!= { yylval = create_lexical("RELOP", yytext); return RELOP; }
 
-"//"[^\n]* { report_error_b(yylineno); }
+"//"[^\n]* { /* report_error_b(yylineno); */ }
 
 "/*" {
         comment_start_line = yylineno;

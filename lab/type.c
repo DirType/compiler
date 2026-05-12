@@ -1,4 +1,6 @@
 #include "type.h"
+#include "symbol.h"
+#include "tree.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -245,14 +247,6 @@ bool type_equal(const Type *a, const Type *b)
     case TYPE_FLOAT:
         return true;
     case TYPE_ARRAY:
-        if (a->u.array.dim_count != b->u.array.dim_count) {
-            return false;
-        }
-        for (int i = 0; i < a->u.array.dim_count; i++) {
-            if (a->u.array.dims[i] != b->u.array.dims[i]) {
-                return false;
-            }
-        }
         return type_equal(a->u.array.elem, b->u.array.elem);
     case TYPE_STRUCT:
         if (a->u.st.tag && b->u.st.tag) {
@@ -284,6 +278,36 @@ const char *type_kind_name(TypeKind kind)
     }
 }
 
+int type_size(const Type *type)
+{
+    if (!type) {
+        return 0;
+    }
+    switch (type->kind) {
+    case TYPE_INT:
+    case TYPE_FLOAT:
+        return 4;
+    case TYPE_ARRAY: {
+        int elem = type_size(type->u.array.elem);
+        int total = elem;
+        for (int i = 0; i < type->u.array.dim_count; i++) {
+            total *= type->u.array.dims[i];
+        }
+        return total;
+    }
+    case TYPE_STRUCT: {
+        int total = 0;
+        for (const Field *f = type->u.st.fields; f; f = f->next) {
+            total += type_size(f->type);
+        }
+        return total;
+    }
+    case TYPE_FUNCTION:
+        return 0;
+    }
+    return 0;
+}
+
 void type_free(Type *type)
 {
     if (!type) {
@@ -310,4 +334,62 @@ void type_free(Type *type)
     }
 
     free(type);
+}
+
+Type *type_from_specifier(struct TreeNode *specifier)
+{
+    if (!node_is(specifier, "Specifier"))
+        return NULL;
+
+    struct TreeNode *first = node_child(specifier, 0);
+
+    // TYPE → int | float
+    if (node_is(first, "TYPE")) {
+        if (first->value && strcmp(first->value, "int") == 0)
+            return type_new_int();
+        if (first->value && strcmp(first->value, "float") == 0)
+            return type_new_float();
+        return NULL;
+    }
+
+    // StructSpecifier → STRUCT Tag
+    if (node_is(first, "StructSpecifier")) {
+        struct TreeNode *second = node_child(first, 1);
+
+        // STRUCT Tag
+        if (node_is(second, "Tag")) {
+            struct TreeNode *id_node = node_child(second, 0);
+            if (node_is(id_node, "ID") && id_node->value) {
+                Symbol *sym = symbol_lookup(id_node->value);
+                if (sym && sym->type)
+                    return type_clone(sym->type);
+            }
+            return NULL;
+        }
+        return NULL;
+    }
+
+    return NULL;
+}
+
+bool type_contains_struct(const Type *type)
+{
+    if (!type)
+        return false;
+
+    switch (type->kind) {
+    case TYPE_STRUCT:
+        return true;
+    case TYPE_ARRAY:
+        return type_contains_struct(type->u.array.elem);
+    case TYPE_FUNCTION:
+        if (type_contains_struct(type->u.fn.ret))
+            return true;
+        for (const Field *f = type->u.fn.params; f; f = f->next)
+            if (type_contains_struct(f->type))
+                return true;
+        return false;
+    default:
+        return false;
+    }
 }
