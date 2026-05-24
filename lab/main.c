@@ -1,3 +1,4 @@
+#include "codegen.h"
 #include "ir.h"
 #include "sem_error.h"
 #include "semantic.h"
@@ -45,7 +46,8 @@ int main(int argc, char **argv)
                 }
                 ir_init();
                 translate_Program(root);
-                ir_print(out);
+                // ir_print(out);
+                codegen_generate(out);
             }
         }
 #ifdef DEBUG_AST
