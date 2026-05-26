@@ -5,13 +5,9 @@
    本实验在 Lab3 中间代码生成的基础上，实现 C-- 到 MIPS32 汇编的目标代码生成器，完成以下目标：
 
    - 将三地址码线性中间表示（IR）映射为 MIPS32 汇编指令
-   - 实现基于轮转策略的局部寄存器分配算法（8 个 `$t` + 栈溢出槽）
-   - 实现 write-through 写透策略，每次 TEMP 赋值立即同步到栈
-   - 设计并实现 `$fp` 基址的活动记录（栈帧）布局
-   - 实现完整的函数调用序列（ARG 收集、逆序压参、jal、返回值处理）
-   - 支持递归函数调用
-   - 实现预定义函数 `read` / `write`
-   - 生成的目标代码在 SPIM Simulator 上可正确运行
+   - 采用栈式存储策略，所有变量和临时变量的值均存放在活动记录中
+   - 设计并实现 `$sp` 相对寻址的活动记录（栈帧）布局，支持 8 字节对齐
+   - 实现完整的函数调用序列（逐条 ARG 压参、jal、返回值处理）
 
 2. 核心文件
 
@@ -21,7 +17,7 @@
 
    - 整体架构：两遍扫描
 
-     - Pass 1（`build_frames`）：遍历 IR 链表，为每个函数收集参数、局部变量、临时变量信息，计算变量偏移量和栈帧大小，存入 `FrameInfo` 数组
+     - Pass 1（`build_frames`）：遍历 IR 链表，为每个函数收集参数、局部变量、临时变量信息，统一存入帧表；所有条目收集完毕后一次性计算偏移量和栈帧大小，存入 `Frame` 数组
      - Pass 2（`emit_text`）：再次遍历 IR，查帧信息获取偏移量，逐条输出 MIPS32 汇编指令
 
    - 栈帧布局设计
@@ -30,51 +26,39 @@
      高地址
        $fp+8+4k ──→ 第 k 个参数
        $fp+8   ──→ 第 0 个参数
-       $fp+4   ──→ saved $fp (old frame pointer)
-       $fp+0   ──→ saved $ra (return address)     ← $fp 固定
-       $fp-4   ──→ 局部变量/数组顶部
+       $fp+4   ──→ saved $ra (return address)
+       $fp+0   ──→ saved $fp (old frame pointer)     ← $fp 固定
+       $fp-4   ──→ 局部变量/数组/临时变量（统一分配）
        $fp-8   ──→ ...
-       $fp-N   ──→ 局部变量底部
-       $fp-M   ──→ 溢出槽区域                    ← 从 var_area 开始
-       $fp-L   ──→ 溢出槽底部                     ← $sp 最终
+       $fp-M   ──→ 局部变量和临时变量区域底部
      低地址
      ```
 
-     参数偏移公式：`param[k]` = `8 + 4*k ($fp)`。注意 `jal` 不压栈，`0($fp)` 是 prologue 保存的 `$ra`。
+     参数偏移公式：`param[k]` = `8 + 4*k ($fp)`。`$ra` 位于 `$fp+4`，`saved $fp` 位于 `$fp+0`。局部变量与临时变量统一从 `$fp-4` 向下分配，无需独立的溢出槽区域。
 
-   - 寄存器分配
+     帧分配使用单条 `addi $sp, $sp, -frame_size`，`frame_size = 8 + stack_size`，其中 `stack_size` 已做 8 字节对齐。epilogue 使用 `$sp` 相对寻址恢复 `$ra` 和 `$fp`，不依赖 `$fp` 在函数体执行期间未被破坏。
 
-     - 可分配池：`$t0 ~ $t7`（8 个），轮转策略选择溢出目标
-     - 专用暂存：`$t8`、`$t9`（不参与分配），用于二元运算第二操作数、地址计算等
-     - `$at`、`$k0`、`$k1` 完全不使用
+   - 变量与临时变量的统一管理
 
-   - write-through 写透策略
+     - 帧表 `Frame` 中 `var_ids`、`var_names`、`var_offsets`、`var_sizes` 四个数组统一管理命名变量和临时变量
+     - 命名变量以 `var_name` 标识（`var_id = -1`），临时变量以 `var_id` 标识（`var_name = NULL`）
+     - `get_var_offset` 按名称或临时变量编号查找对应偏移量
+     - Pass 1 的 `default` 分支按 IR 类型精确收集操作数（而非不加区分地扫描 `result/op1/op2`），避免将标签或函数名误作变量处理
+     - `IR_DEC` 在创建条目时检查是否已存在同名隐式引用，若存在则更新大小而非重复创建
 
-     - 每次 TEMP 被赋值时调用 `emit_store_dst`，三步操作：
-       1. 确保 temp 有寄存器（无则 alloc）
-       2. move 值到寄存器
-       3. 确保 temp 有溢出槽（无则分配），`sw` 写栈
-     - `alloc_reg` 溢出 victim 时不输出 `sw`——栈上已有最新值
-     - 配合 LABEL invalidate（见下），保证控制流汇合点处从栈加载的值始终正确
+   - 栈式存取
 
-   - 控制流汇合点处理
-
-     - 每个 `IR_LABEL` 处清空全部寄存器映射（`temp_to_reg`、`reg_to_temp` 全标记为 -1）
-     - 后续 `emit_load_src` 检测到 temp 不在寄存器中，自动从栈槽加载
-     - write-through 保证栈值始终最新，无需额外同步
+     - `load_op`：按操作数类型从栈加载到指定寄存器（`$fp` 相对寻址），常量用 `li`，标签用 `la`
+     - `store_op`：将指定寄存器的值写入操作数对应的栈位置（命名变量查 `get_var_offset`、临时变量查 `get_var_offset`）
+     - 仅使用三个临时工作寄存器：`$t0` 存第一操作数，`$t1` 存第二操作数，`$t2` 存运算结果。每次使用前从栈加载，写入后立即 `sw` 到栈，无寄存器分配、无跨指令缓存
 
    - 函数调用序列
 
-     - `IR_ARG`：不单独输出代码
-     - `IR_CALL`：
-       1. 向前遍历 IR 链表收集连续 ARG 操作数
-       2. 逆序遍历 args 数组压入实参（`addiu $sp, -4; sw`）
-       3. `jal func_name`
-       4. `addiu $sp, argc*4` 清理实参
-       5. 清空全部寄存器映射（`$t0-$t7` 可能被被调用者破坏）
-       6. `$v0` 存入 result
-     - `IR_RETURN`：返回值载入 `$v0`，执行 epilogue 恢复 `$sp/$ra/$fp`，`jr $ra`（main 特殊处理：`syscall 10` 退出）
-     - `IR_READ` / `IR_WRITE`：`jal read` / `jal write`，调用后同样 invalidate 寄存器映射
+     - `IR_ARG`：立即输出压参代码——从栈加载实参到 `$t0`，`addi $sp, $sp, -4; sw $t0, 0($sp)`，计数器 `arg_count++`
+     - `IR_CALL`：`jal func_name`，然后 `addi $sp, $sp, arg_count * 4` 清理实参并重置计数器，最后 `$v0` 存入 result
+     - `IR_RETURN`：若有返回值则 `load_op` 到 `$v0`，执行 epilogue 恢复 `$ra/$fp/$sp`，`jr $ra`
+     - `IR_READ`：先 `addi $sp, -4; sw $ra, 0($sp)` 保存 `$ra`，`jal read` 后 `lw $ra, 0($sp); addi $sp, 4` 恢复，结果存入目标
+     - `IR_WRITE`：值加载到 `$a0`，同样保存/恢复 `$ra` 后 `jal write`
 
    - 指令选择
 
@@ -83,30 +67,29 @@
      | IR | MIPS | 说明 |
      |------|------|------|
      | `LABEL x` | `labelN:` | |
-     | `ASSIGN r, a` | `li` / `move` / `lw` + `sw` | 按操作数类型选择 |
-     | `ADD r, a, b` | `add $t{dst}, $t{dst}, $t9` | 复用结果寄存器为累加器 |
+     | `ASSIGN r, a` | `load_op a, $t0` + `store_op $t0, r` | 加载源到 `$t0`，存入目标 |
+     | `ADD r, a, b` | `load_op a, $t0`; `load_op b, $t1`; `add $t2, $t0, $t1`; `store_op $t2, r` | |
      | `SUB` / `MUL` | `sub` / `mul` | 同上 |
-     | `DIV` | `div` + `mflo` | |
-     | `ADDR r, x` | `addiu $t{r}, $fp, off` | 变量地址 = $fp + 偏移 |
-     | `LOAD r, a` | `lw $t9, 0($t8)` | 间接加载 |
-     | `STORE a, b` | `sw $t9, 0($t8)` | 间接存储 |
+     | `DIV` | `div $t0, $t1` + `mflo $t2` | |
+     | `ADDR r, x` | `addi $t0, $fp, off` + `store_op $t0, r` | 变量地址 = $fp + 偏移 |
+     | `LOAD r, a` | `load_op a, $t0`; `lw $t1, 0($t0)`; `store_op $t1, r` | 间接加载 |
+     | `STORE a, b` | `load_op b, $t0`; `load_op a, $t1`; `sw $t0, 0($t1)` | 间接存储 |
      | `GOTO x` | `j labelN` | |
-     | `IF a rop b GOTO x` | `slt $t8, ...` + `bne`/`beq` | 六种关系运算符展开 |
-     | `FUNCTION f` | `_f_f:` + prologue | 非 main 加 `_f_` 前缀 |
-     | `RETURN v` | `move $v0, $t8` + epilogue + `jr $ra` | |
-     | `ARG x` | 不输出 | 由 CALL 统一处理 |
-     | `CALL f` | 收集 ARG → 压参 → `jal` → 清理 | |
-     | `READ x` | `jal read` → invalidate → 存结果 | |
-     | `WRITE x` | 加载 → `$a0` → `jal write` → invalidate | |
+     | `IF a rop b GOTO x` | `load_op` 到 `$t0/$t1` + `beq`/`bne`/`blt`/`bgt`/`ble`/`bge` | SPIM 伪指令直译六种关系 |
+     | `FUNCTION f` | `_f:` + prologue | 非 main/read/write 加 `_` 前缀 |
+     | `RETURN v` | `load_op v, $v0` + epilogue + `jr $ra` | |
+     | `ARG x` | `load_op x, $t0`; `addi $sp, -4`; `sw $t0, 0($sp)` | 逐条即时压参 |
+     | `CALL f` | `jal _f` + `addi $sp, arg_count*4` | 清理并重置计数器 |
+     | `READ x` | 保存 `$ra` → `jal read` → 恢复 `$ra` → 存结果 | |
+     | `WRITE x` | 加载到 `$a0` → 保存 `$ra` → `jal write` → 恢复 `$ra` | |
 
    - 数组地址计算
 
-     - 数组变量偏移指向其空间最低地址（元素 0 所在），确保 `base + index * 4` 向上增长不越过 `$fp`
-     - 修复前数组元素 1 的地址 `$fp-4+4 = $fp` 会覆盖 `saved $ra`，修正后指向 `$fp-12+4 = $fp-8`，安全
+     - 所有条目在帧表中按出现顺序累积偏移量，`var_offsets[i] = -off`（`off` 为该条目累计大小），即偏移量指向条目空间的最低地址（数组元素 0 所在），确保 `base + index * 4` 沿地址增长方向扩展，不会越过 `$fp` 覆盖保存的寄存器
 
    - 函数名冲突处理
 
-     - 非 main 函数标签自动加 `_f_` 前缀，避免与 MIPS 保留字（`add`、`sub`、`mul` 等）冲突
+     - `func_label` 对非 `main`/`read`/`write` 的函数名自动加 `_` 前缀，避免与 MIPS 保留字或预定义符号冲突
 
    - 预定义函数
 
@@ -143,10 +126,10 @@
 
 5. 亮点与个性化实现
 
-   - write-through 策略：每次 TEMP 赋值立即同步写栈，`alloc_reg` 溢出 temp 时无需保存（栈已有最新值），CALL 前也无需保存寄存器——利用 `IR_LABEL` 处主动 invalidate 寄存器映射来自动处理控制流汇合点的一致性问题
-   - 数组地址正向增长：变量偏移指向其空间最低地址（而非顶部），使 `&a + i*4` 沿地址增长方向自然扩展，不会越过 `$fp`
-   - 完整调用序列：ARG 逆序收集、逆序压参、jal / 清理 / invalidate / 返回值，配合标准栈管理，天然支持递归
-
+   - 统一帧表管理：命名变量和临时变量纳入同一张偏移量表，Pass 1 完成全部条目收集后一次性按序分配偏移，避免了分区域管理可能产生的重叠问题
+   - 逐条即时压参：`IR_ARG` 在 Pass 2 遇到时立刻输出压参指令，避免 `IR_CALL` 处的逆向扫描和复杂的参数收集逻辑，结构更清晰
+   - 精确的操作数收集：Pass 1 按 IR 类型分别指定需扫描的操作数位（如 `IR_IF` 仅扫描 `op1/op2` 而不扫描标签 `result`），避免误将非变量操作数纳入帧表
+   
 6. 结论
 
-   本实验完成了 C-- 到 MIPS32 的目标代码生成器。通过两遍扫描架构、write-through 写透策略、`$fp` 基址栈帧、轮转寄存器分配和控制流汇合点 invalidate 等设计，覆盖了 IR 全部 16 种指令到 MIPS32 的翻译。生成的代码在 SPIM Simulator 上经过验证，支持变量、数组、条件、循环、函数调用（含递归）和输入输出等完整 C-- 子集。
+   本实验完成了 C-- 到 MIPS32 的目标代码生成器。通过两遍扫描架构、栈式存储策略、统一变量/临时变量帧表、`$sp` 相对寻址栈帧、逐条即时压参的调用序列等设计，覆盖了 IR 全部 16 种指令到 MIPS32 的翻译。生成的代码在 SPIM Simulator 上经过验证，支持变量、数组、条件、循环、函数调用（含递归）和输入输出等完整 C-- 子集。
