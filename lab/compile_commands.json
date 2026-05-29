@@ -1,0 +1,302 @@
+[
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR_optimize/IR_optimize.o",
+   "src/IR_optimize/IR_optimize.c"
+  ],
+  "file": "src/IR_optimize/IR_optimize.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR_optimize/solver.o",
+   "src/IR_optimize/solver.c"
+  ],
+  "file": "src/IR_optimize/solver.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR_optimize/loop_invariant_code_motion.o",
+   "src/IR_optimize/loop_invariant_code_motion.c"
+  ],
+  "file": "src/IR_optimize/loop_invariant_code_motion.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR/IR_function_append_sentence.o",
+   "src/IR/IR_function_append_sentence.c"
+  ],
+  "file": "src/IR/IR_function_append_sentence.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR/IR_stmt.o",
+   "src/IR/IR_stmt.c"
+  ],
+  "file": "src/IR/IR_stmt.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR/IR_function_build_graph.o",
+   "src/IR/IR_function_build_graph.c"
+  ],
+  "file": "src/IR/IR_function_build_graph.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR/IR.o",
+   "src/IR/IR.c"
+  ],
+  "file": "src/IR/IR.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR/IR_display.o",
+   "src/IR/IR_display.c"
+  ],
+  "file": "src/IR/IR_display.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR/IR_symbol_allocator.o",
+   "src/IR/IR_symbol_allocator.c"
+  ],
+  "file": "src/IR/IR_symbol_allocator.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/main.o",
+   "src/main.c"
+  ],
+  "file": "src/main.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/container/treap.o",
+   "src/container/treap.c"
+  ],
+  "file": "src/container/treap.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR_parse/IR_parse.o",
+   "src/IR_parse/IR_parse.c"
+  ],
+  "file": "src/IR_parse/IR_parse.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR_lex.yy.o",
+   "build/generate/IR_lex.yy.c"
+  ],
+  "file": "build/generate/IR_lex.yy.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR_syntax.tab.o",
+   "build/generate/IR_syntax.tab.c"
+  ],
+  "file": "build/generate/IR_syntax.tab.c"
+ },
+ {
+  "directory": "/home/dirtype/26Spring/compiler/lab",
+  "arguments": [
+   "gcc",
+   "-MMD",
+   "-c",
+   "-Wall",
+   "-I.",
+   "-I./include",
+   "-I./src/include",
+   "-I./src/IR_optimize/include",
+   "-I./src/IR_parse/include",
+   "-I./build/generate",
+   "-O2",
+   "-o",
+   "build/obj/IR_optimize/local_optimizations.o",
+   "src/IR_optimize/local_optimizations.c"
+  ],
+  "file": "src/IR_optimize/local_optimizations.c"
+ }
+]
