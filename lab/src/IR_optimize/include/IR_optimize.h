@@ -10,7 +10,7 @@
 
 //// ============================ 优化入口 ============================
 
-extern void IR_optimize1();
+extern void IR_optimize();
 extern void IR_optimize2();
 extern void IR_optimize3();
 
@@ -22,4 +22,4 @@ extern void remove_dead_block(IR_function *func);
 // 删除基本块中标记为 dead 的语句
 extern void remove_dead_stmt(IR_block *blk);
 
-#endif //CODE_IR_OPTIMIZE_H
+#endif // CODE_IR_OPTIMIZE_H
