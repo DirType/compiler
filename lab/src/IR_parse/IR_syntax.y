@@ -4,9 +4,9 @@
 
 %{
 
-#include <macro.h>
-#include <object.h>
-#include <IR_parse.h>
+#include "../../include/macro.h"
+#include "../../include/object.h"
+#include "include/IR_parse.h"
 
 static void args_stack_push(IR_val arg);
 static void args_stack_pop(unsigned *argc_ptr, IR_val **argv_ptr);

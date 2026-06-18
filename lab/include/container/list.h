@@ -7,8 +7,8 @@
 
 #include <assert.h>
 #include <stdlib.h>
-#include <macro.h>
-#include <object.h>
+#include "../macro.h"
+#include "../object.h"
 
 #define DEF_LIST(TYPE) \
         typedef struct concat(ListNode_, TYPE) { \

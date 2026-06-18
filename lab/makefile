@@ -9,17 +9,17 @@ ALL_SRCS := $(shell find $(SRC_DIR) -name "*.c" -or -name "*.cpp")
 IR_PARSE_DIR   := $(SRC_DIR)/IR_parse
 IR_LEXICAL_L   := $(shell find $(IR_PARSE_DIR) -name "*.l")
 IR_SYNTAX_Y    := $(shell find $(IR_PARSE_DIR) -name "*.y")
-IR_LEX_YY_C    := $(GENERATE_DIR)/IR_lex.yy.c
-IR_SYNTAX_TAB_C := $(GENERATE_DIR)/IR_syntax.tab.c
-IR_SYNTAX_TAB_H := $(GENERATE_DIR)/IR_syntax.tab.h
+IR_LEX_YY_C    := $(GENERATE_DIR)/lex.yy.c
+IR_SYNTAX_TAB_C := $(GENERATE_DIR)/syntax.tab.c
+IR_SYNTAX_TAB_H := $(GENERATE_DIR)/syntax.tab.h
 
-ALL_SRCS += $(IR_LEX_YY_C) $(IR_SYNTAX_TAB_C)
+ALL_SRCS += $(IR_SYNTAX_TAB_C)
 
 OBJS := $(addprefix $(OBJ_DIR)/, $(addsuffix .o, \
         $(basename $(patsubst $(SRC_DIR)/%, %, $(filter $(SRC_DIR)/%, $(ALL_SRCS))))))
 
 GEN_OBJS := $(addprefix $(OBJ_DIR)/, $(addsuffix .o, \
-            $(basename $(notdir $(IR_LEX_YY_C) $(IR_SYNTAX_TAB_C)))))
+            $(basename $(notdir $(IR_SYNTAX_TAB_C)))))
 OBJS += $(GEN_OBJS)
 
 PARSER := ./parser
@@ -29,6 +29,7 @@ INC_PATH := . \
             $(SRC_DIR)/include \
             $(SRC_DIR)/IR_optimize/include \
             $(IR_PARSE_DIR)/include \
+            $(IR_PARSE_DIR) \
             $(GENERATE_DIR)
 INCLUDES := $(addprefix -I, $(INC_PATH))
 
@@ -68,17 +69,14 @@ $(IR_LEX_YY_C): $(IR_LEXICAL_L) $(IR_SYNTAX_TAB_H)
 	@mkdir -p $(dir $@)
 	@$(LEX) -o $@ $<
 
-# 编译 flex 生成的 .c
-$(OBJ_DIR)/IR_lex.yy.o: $(IR_LEX_YY_C) $(IR_SYNTAX_TAB_H)
+# 编译 bison 生成的 .c
+$(OBJ_DIR)/syntax.tab.o: $(IR_SYNTAX_TAB_C) $(IR_SYNTAX_TAB_H)
 	@echo "+ CC" $(notdir $<)
 	@mkdir -p $(dir $@)
 	@$(CC) $(CFLAGS) -o $@ $<
 
-# 编译 bison 生成的 .c
-$(OBJ_DIR)/IR_syntax.tab.o: $(IR_SYNTAX_TAB_C) $(IR_SYNTAX_TAB_H)
-	@echo "+ CC" $(notdir $<)
-	@mkdir -p $(dir $@)
-	@$(CC) $(CFLAGS) -o $@ $<
+# IR_parse.c 内联了 lex.yy.c，需要依赖 flex 生成产物
+$(OBJ_DIR)/IR_parse/IR_parse.o: $(IR_LEX_YY_C)
 
 # 链接
 $(PARSER): $(OBJS)

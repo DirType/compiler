@@ -2,7 +2,8 @@
 // Created by hby on 22-11-2.
 //
 
-#include <IR.h>
+#define _POSIX_C_SOURCE 200809L
+#include "../../include/IR.h"
 
 IR_program *ir_program_global = NULL;
 

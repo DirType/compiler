@@ -1,9 +1,9 @@
-#include "IR.h"
-#include "container/list.h"
-#include "object.h"
-#include <container/treap.h>
-#include <dataflow_analysis.h>
-#include <local_optimizations.h>
+#include "../../include/IR.h"
+#include "../../include/container/list.h"
+#include "../../include/object.h"
+#include "../../include/container/treap.h"
+#include "include/dataflow_analysis.h"
+#include "include/local_optimizations.h"
 
 DEF_MAP(IR_var, int)
 DEF_MAP(IR_var, IR_stmt_ptr)

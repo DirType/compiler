@@ -2,8 +2,9 @@
 // Created by hby on 11/22/22.
 //
 
-#include <IR_parse.h>
-#include <container/treap.h>
+#define _POSIX_C_SOURCE 200809L
+#include "include/IR_parse.h"
+#include "../../include/container/treap.h"
 
 DEF_MAP(unsigned, IR_var)
 DEF_MAP(unsigned, IR_label)
@@ -83,3 +84,6 @@ IR_label get_IR_label(const char *id) {
         return label;
     }
 }
+
+/* OJ 平台的 Makefile 不会单独编译 lex.yy.c，需要在此内联 lexer 实现 */
+#include "lex.yy.c"

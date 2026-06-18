@@ -7,8 +7,8 @@
 
 #include <stdbool.h>
 #include <stdio.h>
-#include <config.h>
-#include <IR.h>
+#include "../../../include/config.h"
+#include "../../../include/IR.h"
 
 
 extern void IR_yyrestart ( FILE *input_file );

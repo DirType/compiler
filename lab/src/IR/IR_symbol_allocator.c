@@ -2,7 +2,7 @@
 // Created by hby on 22-11-8.
 //
 
-#include <IR.h>
+#include "../../include/IR.h"
 
 #define FREE_STACK_SIZE 1024
 static IR_var var_id_cnt = 0;

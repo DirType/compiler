@@ -6,11 +6,11 @@
 #define CODE_IR_H
 
 #include <stdbool.h>
-#include <object.h>
-#include <container/vector.h>
-#include <container/list.h>
-#include <container/treap.h>
-#include <macro.h>
+#include "object.h"
+#include "container/vector.h"
+#include "container/list.h"
+#include "container/treap.h"
+#include "macro.h"
 #include <stdio.h>
 
 //// ================================== IR var & label ==================================

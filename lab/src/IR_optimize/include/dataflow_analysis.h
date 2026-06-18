@@ -5,7 +5,7 @@
 #ifndef CODE_DATAFLOW_ANALYSIS_H
 #define CODE_DATAFLOW_ANALYSIS_H
 
-#include <IR.h>
+#include "../../../include/IR.h"
 
 //// ============================ Dataflow Analysis ============================
 

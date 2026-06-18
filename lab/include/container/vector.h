@@ -6,10 +6,10 @@
 #define CODE_VECTOR_H
 
 #include <stdlib.h>
-#include <macro.h>
+#include "../macro.h"
 #include <assert.h>
 #include <stdbool.h>
-#include <object.h>
+#include "../object.h"
 
 //// ================================== Vector ==================================
 

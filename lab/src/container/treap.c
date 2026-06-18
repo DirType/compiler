@@ -2,7 +2,7 @@
 // Created by hby on 22-11-19.
 //
 
-#include <container/treap.h>
+#include "../../include/container/treap.h"
 #include <stdio.h>
 
 #define OFFSET_PTR(ptr, offset) (((void*)(ptr)) + offset)

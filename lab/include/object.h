@@ -5,7 +5,7 @@
 #ifndef CODE_OBJECT_H
 #define CODE_OBJECT_H
 
-#include <macro.h>
+#include "macro.h"
 
 #define CLASS_virtualTable struct{ \
         void (*teardown)(void *ptr);};

@@ -2,7 +2,7 @@
 // Created by hby on 22-12-1.
 //
 
-#include <IR.h>
+#include "../../include/IR.h"
 
 static void add_edge(IR_function *ir_func, IR_block *src, IR_block *dst) {
     List_IR_block_ptr *src_succs = VCALL(ir_func->blk_succ, get, src);

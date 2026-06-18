@@ -5,8 +5,8 @@
 #ifndef CODE_TREAP_H
 #define CODE_TREAP_H
 
-#include <macro.h>
-#include <object.h>
+#include "../macro.h"
+#include "../object.h"
 #include <stdlib.h>
 #include <stdbool.h>
 #include <assert.h>

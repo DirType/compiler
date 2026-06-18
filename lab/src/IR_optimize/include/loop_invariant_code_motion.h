@@ -1,7 +1,7 @@
 #ifndef CODE_LOOP_INVARIANT_CODE_MOTION_H
 #define CODE_LOOP_INVARIANT_CODE_MOTION_H
 
-#include <dataflow_analysis.h>
+#include "dataflow_analysis.h"
 
 // Reaching Definitions Analysis
 typedef struct LICM_ReachingDefinitions LICM_ReachingDefinitions;

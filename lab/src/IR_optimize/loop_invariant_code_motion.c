@@ -1,9 +1,9 @@
-#include "IR.h"
-#include "object.h"
-#include <container/list.h>
-#include <container/treap.h>
-#include <container/vector.h>
-#include <loop_invariant_code_motion.h>
+#include "../../include/IR.h"
+#include "../../include/object.h"
+#include "../../include/container/list.h"
+#include "../../include/container/treap.h"
+#include "../../include/container/vector.h"
+#include "include/loop_invariant_code_motion.h"
 #include <stdbool.h>
 #include <stdlib.h>
 

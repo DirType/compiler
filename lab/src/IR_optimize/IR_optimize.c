@@ -1,5 +1,5 @@
-#include <IR_optimize.h>
-#include <loop_invariant_code_motion.h>
+#include "include/IR_optimize.h"
+#include "include/loop_invariant_code_motion.h"
 
 void remove_dead_block(IR_function *func)
 {

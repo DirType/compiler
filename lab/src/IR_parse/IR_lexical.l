@@ -5,8 +5,8 @@
 
 #include <stdbool.h>
 #include <string.h>
-#include <IR_parse.h>
-#include <IR_syntax.tab.h>
+#include "include/IR_parse.h"
+#include "syntax.tab.h"
 
 #define IR_LEXICAL_ERROR(fmt, ...) \
         fprintf(YYERROR_OUTPUT, "IR lexical error: " fmt "\n", ##__VA_ARGS__)

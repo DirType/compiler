@@ -5,8 +5,8 @@
 #ifndef CODE_IR_OPTIMIZE_H
 #define CODE_IR_OPTIMIZE_H
 
-#include <IR.h>
-#include <local_optimizations.h>
+#include "../../../include/IR.h"
+#include "local_optimizations.h"
 
 //// ============================ 优化入口 ============================
 

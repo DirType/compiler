@@ -1,7 +1,7 @@
 #ifndef CODE_LOCAL_OPTIMIZATIONS_H
 #define CODE_LOCAL_OPTIMIZATIONS_H
 
-#include <IR.h>
+#include "../../../include/IR.h"
 
 //// ============================ 局部常量折叠 ============================
 

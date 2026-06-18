@@ -1,6 +1,6 @@
-#include <IR_optimize.h>
-#include <IR_parse.h>
-#include <config.h>
+#include "IR_optimize/include/IR_optimize.h"
+#include "IR_parse/include/IR_parse.h"
+#include "../include/config.h"
 #include <time.h>
 
 int main(int argc, char *argv[])

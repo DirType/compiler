@@ -2,7 +2,7 @@
 // Created by hby on 22-11-8.
 //
 
-#include <IR.h>
+#include "../../include/IR.h"
 #include <stdio.h>
 
 //// =============================== IR print ===============================
