@@ -132,4 +132,53 @@
    
 6. 结论
 
-   本实验完成了 C-- 到 MIPS32 的目标代码生成器。通过两遍扫描架构、栈式存储策略、统一变量/临时变量帧表、`$sp` 相对寻址栈帧、逐条即时压参的调用序列等设计，覆盖了 IR 全部 16 种指令到 MIPS32 的翻译。生成的代码在 SPIM Simulator 上经过验证，支持变量、数组、条件、循环、函数调用（含递归）和输入输出等完整 C-- 子集。
+   本实验完成了 C-- 到 MIPS32 的目标代码生成器。通过两遍扫描架构、栈式存储策略、统一变量/临时变量帧表、`$sp` 相对寻址栈帧、逐条即时压参的调用序列等设计，覆盖了 IR 全部 19 种指令到 MIPS32 的翻译。生成的代码在 SPIM Simulator 上经过验证，支持变量、数组、条件、循环、函数调用（含递归）和输入输出等完整 C-- 子集。
+
+7. 扩展功能：命令行工具与编译过程可视化（超出课程要求）
+
+   在课程要求的编译流水线之外，本实验额外实现了命令行界面与编译过程可视化，用于调试辅助与成果展示。
+
+   - 命令行界面
+
+     引入选项解析（`cli.c`），将原本仅接受位置参数的入口扩展为完整的编译器命令行：
+
+     ```bash
+     ./parser [options] <input.cmm>
+
+       -o <file>            指定目标代码输出文件
+       --dump-ast          以 Graphviz DOT 输出语法树
+       --dump-ir           输出三地址码中间表示
+       --dump-cfg          以 Graphviz DOT 输出控制流图
+       --diagnostics=CLASS 错误诊断风格（classic / pretty）
+       -h, --help          显示帮助
+     ```
+
+     同时保持向后兼容：`./parser in.cmm out.s` 等价于 `-o out.s`。
+
+   - 语法树可视化
+
+     `tree_dot.c` 递归遍历 `TreeNode`，以 DOT 输出语法树：语法节点用圆角矩形标注产生式名与行号，词法节点用椭圆标注词素值，并对引号/反斜杠等特殊字符做转义。用 Graphviz 即可渲染为图片：
+
+     ```bash
+     ./parser test.cmm --dump-ast | dot -Tpng -o ast.png
+     ```
+
+   - 中间代码与控制流图可视化
+
+     恢复并接通了 `ir_print` 的三地址码文本输出（`--dump-ir`）。新增 `cfg.c`，对平铺 IR 做基本块划分（首条指令、`LABEL`、跳转指令之后为基本块入口），构造控制流图并以 DOT 输出（`--dump-cfg`）：节点为基本块及块内指令，边为 fall-through 顺序边与跳转目标边（`IR_IF` 区分 true/false 两条边）。基本块划分同时是后续寄存器分配等优化 pass 的基础设施。
+
+   - 改进的错误诊断
+
+     原错误输出仅含行号。新增 `source.c`（缓存源文件按行文本）与 `diag.c`（统一诊断输出）。在 `--diagnostics=pretty` 模式下，错误定位为 `file:line:col` 并附带源码行与插入符：
+
+     ```
+     test.cmm:2:13: error[A]: invalid token "0x1G"
+       2 | int a = 0x1G;
+         |             ^
+     ```
+
+     列号来源：词法错误取 token 起始列（`yycolumn - yyleng`），语法错误取 Bison `%locations` 的 `yylloc.first_column`。默认 `classic` 模式保持原输出格式，保证与 lab1/lab2 测试脚本的判定完全兼容。
+
+   - 工程化说明
+
+     新增源文件由 Makefile 的 `$(wildcard *.c)` 自动收集，无需手工维护文件清单。全部扩展功能在独立分支 `viz-toolchain` 上开发，并通过对比验证对 lab1/lab2 测试零回归。

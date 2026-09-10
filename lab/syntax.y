@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "diag.h"
 #include "tree.h"
 int fileno(FILE *stream);
 #include "lex.yy.c"
@@ -10,7 +11,7 @@ extern int yylineno;
 extern int yychar;
 int yylex();
 void yyerror(const char *msg);
-void report_error_a(int line, const char *detail);
+void report_error_a(int line, int col, const char *detail);
 void report_error_b(int line);
 void flush_errors_sorted();
 int error_count = 0;
@@ -21,6 +22,8 @@ int last_lexical_error_line = -1;
 #define MAX_ERROR_MSG_LEN 256
 unsigned char reported_a_line[MAX_REPORTED_LINE] = {0};
 unsigned char reported_b_line[MAX_REPORTED_LINE] = {0};
+int reported_a_col[MAX_REPORTED_LINE] = {0};
+int reported_b_col[MAX_REPORTED_LINE] = {0};
 char a_error_msg[MAX_REPORTED_LINE][MAX_ERROR_MSG_LEN] = {{0}};
 char b_error_msg[MAX_REPORTED_LINE][MAX_ERROR_MSG_LEN] = {{0}};
 char pending_bison_msg[MAX_ERROR_MSG_LEN] = {0};
@@ -41,6 +44,7 @@ extern int yydebug;
         !reported_a_line[(line)]) { \
         error_count++; \
         reported_b_line[(line)] = 1; \
+        reported_b_col[(line)] = yylloc.first_column; \
         last_error_line = (line); \
         if (pending_bison_msg[0] != '\0') { \
             snprintf(b_error_msg[(line)], MAX_ERROR_MSG_LEN, "%s", pending_bison_msg); \
@@ -507,10 +511,11 @@ void yyerror(const char *msg) {
     error_count++;
 }
 
-void report_error_a(int line, const char *detail) {
+void report_error_a(int line, int col, const char *detail) {
     last_lexical_error_line = line;
     if (line >= 0 && line < MAX_REPORTED_LINE && !reported_a_line[line]) {
         reported_a_line[line] = 1;
+        reported_a_col[line] = col;
         if (detail && detail[0] != '\0') {
             snprintf(a_error_msg[line], MAX_ERROR_MSG_LEN, "invalid token \"%s\"", detail);
         } else {
@@ -528,11 +533,11 @@ void flush_errors_sorted() {
     int line;
     for (line = 1; line < MAX_REPORTED_LINE; line++) {
         if (reported_b_line[line]) {
-            printf("Error type B at Line %d: %s\n", line, b_error_msg[line]);
+            diag_report(line, reported_b_col[line], "B", "%s", b_error_msg[line]);
             continue;
         }
         if (reported_a_line[line]) {
-            printf("Error type A at Line %d: %s\n", line, a_error_msg[line]);
+            diag_report(line, reported_a_col[line], "A", "%s", a_error_msg[line]);
         }
     }
 }
