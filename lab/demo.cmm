@@ -1,0 +1,12 @@
+int main()
+{
+    int n;
+    n = 1;
+    while (n <= 5)
+    {
+        if (n == 3)
+            write(n);
+        n = n + 1;
+    }
+    return 0;
+}

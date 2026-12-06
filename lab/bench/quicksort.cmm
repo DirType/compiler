@@ -1,0 +1,54 @@
+int partition(int pa[], int plo, int phi)
+{
+    int ppivot, pi, pj, pt;
+    ppivot = pa[phi];
+    pi = plo - 1;
+    pj = plo;
+    while (pj < phi)
+    {
+        if (pa[pj] <= ppivot)
+        {
+            pi = pi + 1;
+            pt = pa[pi];
+            pa[pi] = pa[pj];
+            pa[pj] = pt;
+        }
+        pj = pj + 1;
+    }
+    pt = pa[pi + 1];
+    pa[pi + 1] = pa[phi];
+    pa[phi] = pt;
+    return pi + 1;
+}
+
+int quicksort(int qa[], int qlo, int qhi)
+{
+    int qp;
+    if (qlo < qhi)
+    {
+        qp = partition(qa, qlo, qhi);
+        quicksort(qa, qlo, qp - 1);
+        quicksort(qa, qp + 1, qhi);
+    }
+    return 0;
+}
+
+int main()
+{
+    int ma[8];
+    int mi;
+    mi = 0;
+    while (mi < 8)
+    {
+        ma[mi] = read();
+        mi = mi + 1;
+    }
+    quicksort(ma, 0, 7);
+    mi = 0;
+    while (mi < 8)
+    {
+        write(ma[mi]);
+        mi = mi + 1;
+    }
+    return 0;
+}

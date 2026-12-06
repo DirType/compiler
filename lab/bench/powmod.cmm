@@ -1,0 +1,22 @@
+int mod(int a, int m)
+{
+    return a - (a / m) * m;
+}
+
+int main()
+{
+    int base, exp, modulus, result;
+    base = 2;
+    exp = 20;
+    modulus = 1000;
+    result = 1;
+    while (exp > 0)
+    {
+        if (mod(exp, 2) == 1)
+            result = mod(result * base, modulus);
+        base = mod(base * base, modulus);
+        exp = exp / 2;
+    }
+    write(result);
+    return 0;
+}

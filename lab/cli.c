@@ -8,9 +8,11 @@ static void cli_defaults(cli_opts *opts)
     opts->input = NULL;
     opts->output = NULL;
     opts->dump_ast = false;
+    opts->dump_ast_fold = false;
     opts->dump_ir = false;
     opts->dump_cfg = false;
     opts->diag = DIAG_CLASSIC;
+    opts->opt = false;
     opts->help = false;
 }
 
@@ -25,9 +27,12 @@ void cli_usage(FILE *out, const char *prog)
             "  -o <file>             write generated assembly to <file>\n"
             "                        (default: stdout; a positional 2nd arg also works)\n"
             "  --dump-ast            print the syntax tree as Graphviz DOT to stdout\n"
+            "  --dump-ast-fold       like --dump-ast, but collapse single-child chains\n"
             "  --dump-ir             print the three-address IR to stdout\n"
             "  --dump-cfg            print the control-flow graph as Graphviz DOT\n"
             "  --diagnostics=CLASS   error style: classic (default) or pretty\n"
+            "  -O                    enable IR optimization (constant folding,\n"
+            "                        copy propagation, dead code elimination)\n"
             "  -h, --help            show this help and exit\n"
             "\n"
             "Examples:\n"
@@ -62,10 +67,14 @@ int cli_parse(int argc, char **argv, cli_opts *opts)
                 opts->output = a + 2;
             } else if (strcmp(a, "--dump-ast") == 0) {
                 opts->dump_ast = true;
+            } else if (strcmp(a, "--dump-ast-fold") == 0) {
+                opts->dump_ast_fold = true;
             } else if (strcmp(a, "--dump-ir") == 0) {
                 opts->dump_ir = true;
             } else if (strcmp(a, "--dump-cfg") == 0) {
                 opts->dump_cfg = true;
+            } else if (strcmp(a, "-O") == 0) {
+                opts->opt = true;
             } else if (strncmp(a, "--diagnostics=", 14) == 0) {
                 const char *m = a + 14;
                 if (strcmp(m, "pretty") == 0)

@@ -3,6 +3,7 @@
 #include "codegen.h"
 #include "diag.h"
 #include "ir.h"
+#include "optimize.h"
 #include "sem_error.h"
 #include "semantic.h"
 #include "source.h"
@@ -57,6 +58,8 @@ int main(int argc, char **argv)
     if (error_count == 0 && root) {
         if (opts.dump_ast)
             tree_dot(stdout, root);
+        if (opts.dump_ast_fold)
+            tree_dot_folded(stdout, root);
 
         semantic_check(root);
 
@@ -67,12 +70,15 @@ int main(int argc, char **argv)
                 ir_init();
                 translate_Program(root);
 
+                if (opts.opt)
+                    optimize_ir();
+
                 if (opts.dump_ir)
                     ir_print(stdout);
                 if (opts.dump_cfg)
                     cfg_dot(stdout);
 
-                if (!opts.dump_ast && !opts.dump_ir && !opts.dump_cfg) {
+                if (!opts.dump_ast && !opts.dump_ast_fold && !opts.dump_ir && !opts.dump_cfg) {
                     FILE *out = stdout;
                     if (opts.output) {
                         out = fopen(opts.output, "w");
